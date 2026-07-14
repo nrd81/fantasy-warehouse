@@ -57,7 +57,7 @@ python3 ingest_sleeper.py
 
 | Phase | Deliverable |
 |-------|-------------|
-| **1 ✅** | Schema + Sleeper ingest (this repo) |
+| **1 (done)** | Schema + Sleeper ingest (this repo) |
 | **2** | First external feed (Vegas implied totals or projections) → staging → warehouse |
 | **3** | Edge SQL views (buy-low targets, start/sit, waiver timing) + Power BI / Grafana dashboard |
 | **4** | Scheduled refresh; sanitized public write-up for the portfolio |
