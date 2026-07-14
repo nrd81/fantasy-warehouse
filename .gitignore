@@ -1,3 +1,24 @@
+# Secrets — never commit
 .env
+.env.*
+!.env.example
+*secret*
+*token*
+*credentials*
+
+# Python
 __pycache__/
 *.pyc
+.venv/
+venv/
+
+# Data drops (raw pulls stay out of git history)
+data/
+*.csv.gz
+*.parquet
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
