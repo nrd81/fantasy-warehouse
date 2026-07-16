@@ -63,6 +63,18 @@ create table if not exists fantasy.fact_vegas (
   primary key (team, season, week)
 );
 
+-- Phase 2: market values (FantasyCalc snapshots; one row per player/day/format)
+create table if not exists fantasy.fact_trade_value (
+  player_id     text,
+  as_of         date default current_date,
+  format        text,
+  value         int,
+  overall_rank  int,
+  position_rank int,
+  trend_30d     int,
+  primary key (player_id, as_of, format)
+);
+
 -- Bridge: FF Coach behavioral signals (already computed by the app; persisted here)
 create table if not exists fantasy.manager_signal (
   user_id   text, league_id text, signal text,

@@ -1,70 +1,85 @@
 # fantasy-warehouse
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-star_schema-4169E1?logo=postgresql&logoColor=white)
-![Data Source](https://img.shields.io/badge/source-Sleeper_API_(official)-orange)
-![Status](https://img.shields.io/badge/status-Phase_1-yellow)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16_star_schema-4169E1?logo=postgresql&logoColor=white)
+![Sources](https://img.shields.io/badge/sources-Sleeper_%7C_nflverse_%7C_FantasyCalc-orange)
+![Status](https://img.shields.io/badge/status-Phases_1--4_live-brightgreen)
 
-An end-to-end analytics pipeline that also happens to win fantasy leagues: **acquire → warehouse → SQL → dashboard**, fused with behavioral signals about the other managers in the league. Designed to run hands-off, with a phone tap as the only human step.
+An end-to-end analytics pipeline that also happens to win fantasy leagues: **API ingest → Postgres star schema → SQL views → notebooks & dashboards**, refreshed automatically every week. The twist: alongside player stats it warehouses the *other managers' behavior* — transaction history, FAAB spending, panic drops — and turns it into negotiating leverage.
 
-**Portfolio context:** this is a working demonstration of dimensional modeling (star schema), API ingestion with idempotent upserts, environment-based secrets management, and a cloud/LAN split architecture where GitHub acts as the message bus between two agents.
+**Portfolio context:** working demonstration of dimensional modeling, idempotent API ingestion, ID crosswalking across data vendors, window-function analytics (all-play expected wins), and scheduled ELT — the full data-analyst stack on real, personally meaningful data.
 
 ## Architecture
 
 ```
-  CLOUD  (Cowork scheduled tasks)                LAN  (Claude Code on GameRig)
-  reaches the public web + this repo             reaches postgres-central + servers
-  ── acquire: Sleeper API, external feeds ──►  GitHub  ◄── load + analyze + deploy ──
-                                                 │
-                                             ntfy push ──► phone (approve/deny)
+ Sleeper API ──────┐
+ (leagues, rosters,│
+  transactions,    ├──►  Python ingests  ──►  PostgreSQL 16       ──►  SQL views      ──►  Jupyter notebooks
+  drafts, matchups)│     (idempotent          `fantasy` schema         (edge layer)        Power BI dashboards
+ nflverse ─────────┤      upserts,            star schema
+ (weekly stats)    │      cron: Mon 06:00)
+ FantasyCalc ──────┘
+ (market values)
 ```
 
-- **Cloud half** pulls data (official Sleeper API; later, external feeds) and commits it here — autonomously, on a schedule.
-- **LAN half** (a write-scoped service account) pulls this repo and applies it to `postgres-central`, runs analytics, deploys.
-- **Phone-in-the-loop:** `ntfy` pings at any decision gate; a tap from the mobile app is the safety gate for anything stateful.
+## Data model (schema `fantasy`)
 
-## Data model
+| Table | Grain | Source |
+|-------|-------|--------|
+| `dim_player` | NFL player | Sleeper (12k+ players) |
+| `dim_league` / `dim_manager` | league-season / manager-in-league | Sleeper |
+| `fact_roster` | player-on-roster | Sleeper |
+| `fact_weekly_stats` | player-week | nflverse (gsis→sleeper ID crosswalk) |
+| `fact_trade_value` | player-day-format | FantasyCalc (dynasty + redraft snapshots) |
+| `fact_transaction` | player-move | Sleeper (walks `previous_league_id` chains for full history) |
+| `fact_matchup` | manager-week score | Sleeper |
+| `fact_draft_pick` / `fact_traded_pick` | pick / future-pick ownership | Sleeper |
+| `manager_signal` | manager-signal | computed (churn, FAAB aggression, regret drops) |
 
-Star-ish schema in the `fantasy` Postgres schema:
+**Views (the edge layer):** `v_league_power` (roster market value rankings), `v_market_vs_production` (price vs. output — the `hype_gap`), `v_waiver_gold` (valued players nobody rosters), `v_trade_radar` (rivals' assets, priced), `v_manager_profile` (behavioral tells per manager).
 
-| Table | Grain | Notes |
-|-------|-------|-------|
-| `dim_player` | one row per NFL player | full Sleeper player universe |
-| `dim_league` / `dim_manager` | league, manager-in-league | |
-| `fact_roster` | player-on-roster | current holdings per manager |
-| `fact_weekly_stats` | player-week | snaps, targets, air yards, fantasy pts |
-| `fact_projection` | player-week-source | multi-source, keeps floor/ceiling |
-| `fact_injury` / `fact_vegas` | player-day / team-week | context feeds |
-| `manager_signal` | manager-league-signal | behavioral signals from FF Coach |
-| `v_manager_roster` | view | starter join across dims + roster |
+## What's here
 
-## What's here (Phase 1)
+| File | Purpose |
+|------|---------|
+| `schema.sql` | Warehouse DDL — dims, facts, signal bridge. Idempotent. |
+| `ingest_sleeper.py` | Leagues, managers, rosters, player universe |
+| `ingest_external.py` | nflverse weekly stats + FantasyCalc values (with URL fallback + validation) |
+| `ingest_transactions.py` | Full transaction history via league-chain walking |
+| `ingest_history.py` | Matchup scores, drafts, traded picks |
+| `compute_signals.sql` | Behavioral signals → `manager_signal` + profile view |
+| `phase3_views.sql` | The edge views |
+| `SQL_Cheatsheet.md` | 13 teaching queries, beginner → window functions |
+| `refresh_warehouse.sh` | One-shot refresh (all ingests + signals + push notification) |
 
-- `schema.sql` — warehouse DDL: dims, facts, signal bridge, starter view. Idempotent (`create ... if not exists`).
-- `ingest_sleeper.py` — pulls leagues, managers, rosters, and the player universe from the **official Sleeper API** (no scraping, no auth) with upsert semantics — safe to re-run.
+## Example insights this produces
 
-## Run Phase 1
+- **All-play luck analysis** — expected wins from weekly all-play records vs. actual record exposes which managers' self-assessments are inflated by schedule luck.
+- **Hype gap** — market rank minus production rank flags sell-high and buy-low candidates.
+- **Regret drops** — every drop joined to today's market value, ranked. Trade-talk ammunition.
+- **Behavioral profiles** — moves/season, FAAB aggression, and trade frequency per manager identify who overbids, who never trades, and who cuts stars on bad news.
+
+## Run it
 
 ```bash
-# on a host that can reach postgres-central:
-export DATABASE_URL=postgresql://USER:PASS@HOST:5432/DB      # never commit this
+export DATABASE_URL=postgresql://USER:PASS@HOST:5432/DB   # never commit this
+export SLEEPER_USER_ID=<your sleeper user id>             # GET https://api.sleeper.app/v1/user/<username>
+pip install psycopg2-binary
+
 psql "$DATABASE_URL" -f schema.sql
-pip install psycopg2-binary --break-system-packages
 python3 ingest_sleeper.py
+python3 ingest_external.py
+python3 ingest_transactions.py
+python3 ingest_history.py
+psql "$DATABASE_URL" -f compute_signals.sql
+psql "$DATABASE_URL" -f phase3_views.sql
 ```
 
-## Roadmap
-
-| Phase | Deliverable |
-|-------|-------------|
-| **1 (done)** | Schema + Sleeper ingest (this repo) |
-| **2** | First external feed (Vegas implied totals or projections) → staging → warehouse |
-| **3** | Edge SQL views (buy-low targets, start/sit, waiver timing) + Power BI / Grafana dashboard |
-| **4** | Scheduled refresh; sanitized public write-up for the portfolio |
+Schedule `refresh_warehouse.sh` via cron for hands-off weekly refresh.
 
 ## Guardrails
 
-Official API > polite public scrape > nothing. Respect ToS / robots.txt / rate limits. No secrets in the repo — `DATABASE_URL` and tokens live in env only. League-identifying data stays private; only sanitized schema + code get published.
+Official APIs and public data files only — no scraping, no paywalled content, polite rate limiting throughout. Secrets live in env vars, never in the repo. League-identifying IDs stay out of the code; the pipeline discovers leagues at runtime from your Sleeper user id.
 
 ## License
 

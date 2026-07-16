@@ -13,7 +13,9 @@ import os, json, urllib.request
 import psycopg2
 from psycopg2.extras import execute_values
 
-USER_ID = os.environ.get("SLEEPER_USER_ID", "1059846736459411456")   # DrChino, from FF Coach
+USER_ID = os.environ.get("SLEEPER_USER_ID")   # your Sleeper user id (find it: GET /v1/user/<username>)
+if USER_ID is None:
+    raise SystemExit("Set SLEEPER_USER_ID in the environment (see README).")
 SEASON  = int(os.environ.get("SLEEPER_SEASON", "2026"))
 API     = "https://api.sleeper.app/v1"
 
