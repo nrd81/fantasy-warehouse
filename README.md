@@ -103,6 +103,8 @@ Refreshed automatically. Backed up nightly. Monitored with a dead-man's switch.
 
 ## Getting Started
 
+**Bring your own league.** This repo is the *method*, not the data: point it at any PostgreSQL database (`DATABASE_URL`) and any Sleeper account (`SLEEPER_USER_ID`), and the pipeline discovers *your* leagues and builds *your* warehouse from the same public APIs. My data never leaves my homelab. (`ingest_ffcoach.py` is specific to my setup — skip it, or treat it as a template for bridging your own behavioral app.)
+
 ```bash
 export DATABASE_URL=postgresql://USER:PASS@HOST:5432/DB
 export SLEEPER_USER_ID=<your sleeper user id>
@@ -125,9 +127,13 @@ Official APIs and public data files only — no scraping, polite rate limits, an
 
 ---
 
-<div align="center">
+## License
 
-**MIT License** — see [LICENSE](LICENSE)
+**[PolyForm Noncommercial 1.0.0](LICENSE)** — free to use, study, modify, and share for any *noncommercial* purpose (personal leagues, learning, research). **Commercial use requires a license** — contact me via [GitHub](https://github.com/nrd81).
+
+---
+
+<div align="center">
 
 *Built on a self-hosted Proxmox homelab · see [homelab-infra](https://github.com/nrd81/homelab-infra)*
 
