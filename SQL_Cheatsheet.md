@@ -1,14 +1,19 @@
 # Fantasy Warehouse — SQL Starter Cheat Sheet
 
-Thirteen queries against the `fantasy` schema, ordered as a learning path: filters → aggregation → joins → views → window-era analytics. Each teaches one concept, and every one answers a real fantasy question.
+Your data, live in `postgres-central` (`dingwall_hub` → schema `fantasy`). Every query below runs against your real leagues.
 
 ## Two ways to run queries
 
-**pgAdmin (visual, recommended for learning):** register your Postgres server (host, port 5432, your database and user), then open **Query Tool** on the database and paste away. Tip: keep many statements in one tab — highlight one and press F5 to run just the selection.
+**pgAdmin (visual, recommended for learning)** — `http://192.168.51.83:5050`
+Login: `nick@thedingwalls.com` + the password in `~/docker-apps/secrets/pgadmin_password` (on the VM).
+First time: right-click **Servers → Register → Server**, then:
+- Name: `postgres-central`
+- Connection tab → Host: `postgres-central`, Port: `5432`, DB: `dingwall_hub`, User: `dingwall`, Password: contents of `~/docker-apps/secrets/postgres_central_password`
+Then open **Query Tool** (⚡ icon) on `dingwall_hub` and paste away.
 
-**Terminal (fast):**
+**Terminal (fast)** — on the VM:
 ```bash
-psql "$DATABASE_URL"
+docker exec -it postgres-central psql -U dingwall -d dingwall_hub
 ```
 Useful psql commands: `\dt fantasy.*` (list tables), `\d fantasy.dim_player` (describe), `\q` (quit).
 

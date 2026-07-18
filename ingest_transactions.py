@@ -18,12 +18,12 @@ create table if not exists fantasy.fact_transaction (
   league_id  text,
   season     int,
   week       int,
-  type       text,          -- free_agent | waiver | trade | commissioner
+  type       text,
   status     text,
   created_at timestamptz,
-  user_id    text,          -- manager who gained (add) or lost (drop) the player
+  user_id    text,
   player_id  text,
-  action     text,          -- add | drop
+  action     text,
   waiver_bid int,
   primary key (transaction_id, player_id, action)
 );
@@ -47,7 +47,6 @@ def main():
     cur = conn.cursor()
     cur.execute(DDL)
 
-    # Seed with known leagues, then walk previous_league_id chains back in time
     cur.execute("select league_id from fantasy.dim_league")
     queue = [r[0] for r in cur.fetchall()]
     seen, leagues = set(), []

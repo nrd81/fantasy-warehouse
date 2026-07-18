@@ -1,21 +1,9 @@
-#!/usr/bin/env python3
-"""
-Ingest Sleeper league/roster/player data into postgres-central (fantasy schema).
-
-Official Sleeper API — no scraping, no auth needed for reads.
-Secrets stay in env: set DATABASE_URL (postgres). User ID defaults to the one
-FF Coach already uses; override via SLEEPER_USER_ID / SLEEPER_SEASON.
-
-Run:  DATABASE_URL=postgresql://user:pass@host:5432/db  python3 ingest_sleeper.py
-Deps: psycopg2-binary   (pip install psycopg2-binary --break-system-packages)
-"""
+"""Ingest Sleeper league/roster/player data into postgres-central (fantasy schema)."""
 import os, json, urllib.request
 import psycopg2
 from psycopg2.extras import execute_values
 
-USER_ID = os.environ.get("SLEEPER_USER_ID")   # your Sleeper user id (find it: GET /v1/user/<username>)
-if USER_ID is None:
-    raise SystemExit("Set SLEEPER_USER_ID in the environment (see README).")
+USER_ID = os.environ["SLEEPER_USER_ID"]  # set in env - see README
 SEASON  = int(os.environ.get("SLEEPER_SEASON", "2026"))
 API     = "https://api.sleeper.app/v1"
 
@@ -32,7 +20,6 @@ def main():
     leagues = get(f"/user/{USER_ID}/leagues/nfl/{SEASON}")
     print(f"{len(leagues)} leagues for user {USER_ID}, season {SEASON}")
 
-    # Player universe (~5 MB) -> dim_player
     players = get("/players/nfl")
     prows = [
         (pid, p.get("full_name"), p.get("position"), p.get("team"), p.get("status"))
@@ -70,10 +57,12 @@ def main():
         """, urows)
 
         rosters = get(f"/league/{lid}/rosters")
-        rrows = [
-            (lid, r.get("owner_id"), pid, "bench")
-            for r in rosters for pid in (r.get("players") or [])
-        ]
+        rrows = []
+        for r in rosters:
+            starters = set(r.get("starters") or [])
+            for pid in (r.get("players") or []):
+                rrows.append((lid, r.get("owner_id"), pid,
+                              "starter" if pid in starters else "bench"))
         if rrows:
             cur.execute("delete from fantasy.fact_roster where league_id = %s", (lid,))
             execute_values(cur, """
@@ -90,3 +79,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
