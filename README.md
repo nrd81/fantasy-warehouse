@@ -1,14 +1,46 @@
-# fantasy-warehouse
+<div align="center">
+
+# 🏈 Fantasy Warehouse
+
+### A production data platform that happens to play fantasy football
+
+**Seven data feeds → PostgreSQL star schema → SQL edge views → Power BI**
+Refreshed automatically. Backed up nightly. Monitored with a dead-man's switch.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16_star_schema-4169E1?logo=postgresql&logoColor=white)
-![Power BI](https://img.shields.io/badge/Power_BI-9_page_report-F2C811?logo=powerbi&logoColor=black)
-![Sources](https://img.shields.io/badge/sources-7_feeds-orange)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16_·_star_schema-4169E1?logo=postgresql&logoColor=white)
+![Power BI](https://img.shields.io/badge/Power_BI-9--page_report-F2C811?logo=powerbi&logoColor=black)
+![Sources](https://img.shields.io/badge/data_feeds-7-orange)
 ![Status](https://img.shields.io/badge/status-v1.0_shipped-brightgreen)
 
-A production data platform that happens to play fantasy football: **seven data feeds → PostgreSQL star schema → SQL edge views → Power BI**, refreshed automatically, backed up nightly, monitored with a dead-man's switch. The differentiator: alongside market and stat feeds it warehouses the *other managers' behavior* — transaction history, FAAB patterns, tilt windows, news latency — and fuses it into per-manager scouting dossiers no commercial tool can produce.
+<img src="docs/war_room.png" width="850" alt="The War Room — roster value vs production quadrant analysis"/>
 
-**Portfolio context:** end-to-end demonstration of dimensional modeling, multi-vendor ID crosswalking, idempotent ELT with observability, time-variant fact handling (daily market snapshots), semantic-model design in Power BI (star schema, DAX measure library, field parameters, drill-through architecture), and the model-surgery story of consolidating an inherited 28-table spaghetti model into a governed 20-table star.
+*The differentiator: alongside market and stat feeds, it warehouses the **other managers' behavior** — transaction history, FAAB patterns, tilt windows, news latency — and fuses it into per-manager scouting dossiers no commercial tool can produce.*
+
+</div>
+
+---
+
+## Table of Contents
+
+- [The Dashboard](#the-dashboard)
+- [Architecture](#architecture)
+- [Data Model](#data-model)
+- [Operations](#operations)
+- [Getting Started](#getting-started)
+- [Guardrails](#guardrails)
+
+---
+
+## The Dashboard
+
+| | |
+|:---:|:---:|
+| <img src="docs/desk.png" width="420"/><br/>**The Desk** — standing, market pulse, and a DAX-generated trade pitch with a 2-for-1 package finder | <img src="docs/pulse.png" width="420"/><br/>**Season Pulse** — weekly all-play heatmap: luck-stripped strength, boom-bust fingerprints |
+| <img src="docs/trade_radar.png" width="420"/><br/>**Trade Radar** — every rival asset priced vs. production, diagonal-shaded mispricing scatter, click-to-retarget pitch text | <img src="docs/manager_dossier.png" width="420"/><br/>**Manager Dossier** — 8-signal behavioral radar, exploit-protocol rules engine, H2H record, "what he threw away" ledger |
+| <img src="docs/player_dossier.png" width="420"/><br/>**Player Dossier** — value, owner, weekly shape, and full transaction history for any of 12,000 players | <img src="docs/position_board.png" width="420"/><br/>**Position Board** — consistency map (volatility % vs. production) with position-adaptive metrics |
+
+---
 
 ## Architecture
 
@@ -23,57 +55,52 @@ A production data platform that happens to play fantasy football: **seven data f
  Manual intel notes ──┘
           │
           ▼
-   Python ingests (idempotent upserts, loud failures, season auto-rollover)
-          │  cron: Mon 06:00 full · daily 05:30 market snapshot · 03:30 pg_dump
+   Python ingests — idempotent upserts, loud failures, season auto-rollover
+          │   cron: Mon 06:00 full · daily 05:30 market snapshot · 03:30 pg_dump
           ▼
    PostgreSQL 16 · schema `fantasy` · star model + etl_log observability
           │
           ▼
-   SQL edge views (league power, hype gap, waiver gold, trade radar,
-   manager intel, lineup efficiency, draft ROI, player venue)
+   SQL edge views — league power, hype gap, waiver gold, trade radar,
+   manager intel, lineup efficiency, draft ROI, player venue
           │
           ▼
-   Power BI: 9-page report — Desk, Position Board, War Room, Season Pulse,
-   Trade Radar, Player & Manager Dossiers, Film Room — with DAX-generated
-   trade pitches and scouting reports
+   Power BI — 9-page report with DAX-generated trade pitches,
+   scouting narratives, drill-through dossiers, field parameters
 ```
 
-## Data model (schema `fantasy`)
+---
+
+## Data Model
 
 | Table | Grain | Source |
 |-------|-------|--------|
 | `dim_player` / `dim_league` / `dim_manager` | player · league-season · manager | Sleeper |
 | `dim_game` / `dim_stadium` | NFL game w/ environment · venue geo | nfldata / seeded |
-| `fact_roster` (starter/bench) | player-on-roster | Sleeper |
-| `fact_lineup` | player-week lineup slot (history) | Sleeper matchups |
-| `fact_weekly_stats` (+yardage, team, opponent) | player-week | nflverse |
-| `fact_trade_value` | player-day-format (snapshot series) | FantasyCalc |
-| `fact_pick_value` | pick-day (rank→value derived) | DynastyProcess |
-| `fact_transaction` | player-move | Sleeper (league-chain walk) |
-| `fact_matchup` / `fact_draft_pick` / `fact_traded_pick` | scores · picks · pick ledger | Sleeper |
+| `fact_roster` · `fact_lineup` | current roster · weekly lineup history | Sleeper |
+| `fact_weekly_stats` | player-week (+ yardage, team, opponent) | nflverse |
+| `fact_trade_value` · `fact_pick_value` | player/pick-day snapshot series | FantasyCalc / DynastyProcess |
+| `fact_transaction` | player-move (full league-chain history) | Sleeper |
+| `fact_matchup` · `fact_draft_pick` · `fact_traded_pick` | scores · draft picks · pick ledger | Sleeper |
 | `fact_buzz` | player-day trending adds/drops | Sleeper |
-| `manager_signal` | manager-signal (quant + FF Coach z-scored) | computed / FF Coach |
+| `manager_signal` | manager-signal (quantitative + z-scored behavioral) | computed / FF Coach |
 | `intel_note` | timestamped scouting note | human |
 | `etl_log` | every pipeline step's outcome | pipeline |
 
-**Edge views:** `v_league_power`, `v_market_vs_production` (hype gap), `v_waiver_gold`, `v_trade_radar`, `v_manager_profile`, `v_manager_intel`, `v_lineup_efficiency` (points left on bench), `v_draft_roi`, `v_player_venue` (geo/environment splits).
+**Edge Views:** `v_league_power` · `v_market_vs_production` (hype gap) · `v_waiver_gold` · `v_trade_radar` · `v_manager_profile` · `v_manager_intel` · `v_lineup_efficiency` (points left on bench) · `v_draft_roi` · `v_player_venue`
 
-## The dashboard
-
-*Screenshots in `docs/` — highlights:*
-
-- **The Desk** — standing, market pulse, and a DAX-generated "Today's Move" trade pitch with a 2-for-1 package finder that searches the roster for value-window offers.
-- **Season Pulse** — weekly all-play win heatmap: luck-stripped strength, boom-bust fingerprints per manager.
-- **The War Room** — roster value vs. production quadrant chart with animated play axis and a self-writing manager scouting card.
-- **Trade Radar** — every rival asset priced against production (hype gap), diagonal-shaded mispricing scatter, click-to-retarget pitch text.
-- **Manager Dossier** — drill-through psychological workup: 8-signal radar, exploit protocol rules engine, H2H record, "what he threw away" ledger, traded-pick book.
-- **Player Dossier** — value, owner, weekly shape, full transaction history for any of 12,000 players.
+---
 
 ## Operations
 
-Weekly full refresh, daily market snapshot, and nightly `pg_dump` (14-day retention) via cron; every step logs to `fantasy.etl_log`; failures exit non-zero, notify via ntfy, and trip an Uptime-Kuma dead-man monitor if a scheduled run ever goes silent. Season rollover is automatic (ingests probe the current year and fall back). Sources fail *loudly* — row-count assertions refuse implausibly small loads.
+- **Weekly full refresh** (Mon 06:00), **daily market snapshot** (05:30), **nightly `pg_dump`** with 14-day retention (03:30)
+- Every step logs to `fantasy.etl_log`; failures exit non-zero, push a phone notification, and trip an **Uptime-Kuma dead-man monitor** if a scheduled run ever goes silent
+- **Season rollover is automatic** — ingests probe the current year and fall back gracefully
+- Sources fail **loudly** — row-count assertions refuse implausibly small loads rather than writing garbage
 
-## Run it
+---
+
+## Getting Started
 
 ```bash
 export DATABASE_URL=postgresql://USER:PASS@HOST:5432/DB
@@ -87,12 +114,20 @@ psql "$DATABASE_URL" -f compute_signals.sql
 psql "$DATABASE_URL" -f phase3_views.sql
 ```
 
-Then point Power BI (Import mode) at the `fantasy` schema. Schedule `refresh_warehouse.sh`, `snapshot_values.sh`, `backup_warehouse.sh` via cron.
+Point Power BI (Import mode) at the `fantasy` schema, and schedule `refresh_warehouse.sh`, `snapshot_values.sh`, and `backup_warehouse.sh` via cron. A 13-query learning path lives in [`SQL_Cheatsheet.md`](SQL_Cheatsheet.md).
+
+---
 
 ## Guardrails
 
-Official APIs and public data files only — no scraping, polite rate limits, row-level provenance on subjective signals (`src` tags separate measured behavior from scouting opinion). Secrets in env/files outside the repo. League-identifying IDs discovered at runtime, never hardcoded.
+Official APIs and public data files only — no scraping, polite rate limits, and row-level provenance tags (`src`) that keep measured behavior separable from scouting opinion. Secrets live in env/files outside the repo. League-identifying IDs are discovered at runtime, never hardcoded.
 
-## License
+---
 
-MIT — see [LICENSE](LICENSE).
+<div align="center">
+
+**MIT License** — see [LICENSE](LICENSE)
+
+*Built on a self-hosted Proxmox homelab · see [homelab-infra](https://github.com/nrd81/homelab-infra)*
+
+</div>
