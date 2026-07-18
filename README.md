@@ -39,6 +39,7 @@ Refreshed automatically. Backed up nightly. Monitored with a dead-man's switch.
 | <img src="docs/desk.png" width="420"/><br/>**The Desk** — standing, market pulse, and a DAX-generated trade pitch with a 2-for-1 package finder | <img src="docs/pulse.png" width="420"/><br/>**Season Pulse** — weekly all-play heatmap: luck-stripped strength, boom-bust fingerprints |
 | <img src="docs/trade_radar.png" width="420"/><br/>**Trade Radar** — every rival asset priced vs. production, diagonal-shaded mispricing scatter, click-to-retarget pitch text | <img src="docs/manager_dossier.png" width="420"/><br/>**Manager Dossier** — 8-signal behavioral radar, exploit-protocol rules engine, H2H record, "what he threw away" ledger |
 | <img src="docs/player_dossier.png" width="420"/><br/>**Player Dossier** — value, owner, weekly shape, and full transaction history for any of 12,000 players | <img src="docs/position_board.png" width="420"/><br/>**Position Board** — consistency map (volatility % vs. production) with position-adaptive metrics |
+| <img src="docs/player_splits.png" width="420"/><br/>**Player Splits** — EPA-per-play by situation: game script, red zone, surface, temperature, wind, time slot | <img src="docs/season_pulse_ki.png" width="420"/><br/>**Key Influencers** — ML-driven "what actually drives scoring" analysis on league data |
 
 ---
 
