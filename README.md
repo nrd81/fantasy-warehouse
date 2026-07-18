@@ -69,8 +69,6 @@ A production data platform that happens to play fantasy football: **seven data f
 - **Manager Dossier** — drill-through psychological workup: 8-signal radar, exploit protocol rules engine, H2H record, "what he threw away" ledger, traded-pick book.
 - **Player Dossier** — value, owner, weekly shape, full transaction history for any of 12,000 players.
 
-- docs/desk.png
-
 ## Operations
 
 Weekly full refresh, daily market snapshot, and nightly `pg_dump` (14-day retention) via cron; every step logs to `fantasy.etl_log`; failures exit non-zero, notify via ntfy, and trip an Uptime-Kuma dead-man monitor if a scheduled run ever goes silent. Season rollover is automatic (ingests probe the current year and fall back). Sources fail *loudly* — row-count assertions refuse implausibly small loads.
