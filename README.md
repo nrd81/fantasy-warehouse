@@ -4,13 +4,13 @@
 
 ### A production data platform that happens to play fantasy football
 
-**Seven data feeds → PostgreSQL star schema → SQL edge views → Power BI**
+**Eight data feeds → PostgreSQL star schema → SQL edge views → Power BI**
 Refreshed automatically. Backed up nightly. Monitored with a dead-man's switch.
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16_·_star_schema-4169E1?logo=postgresql&logoColor=white)
 ![Power BI](https://img.shields.io/badge/Power_BI-9--page_report-F2C811?logo=powerbi&logoColor=black)
-![Sources](https://img.shields.io/badge/data_feeds-7-orange)
+![Sources](https://img.shields.io/badge/data_feeds-8-orange)
 ![Status](https://img.shields.io/badge/status-v1.0_shipped-brightgreen)
 
 <img src="docs/war_room.png" width="850" alt="The War Room — roster value vs production quadrant analysis"/>
@@ -51,6 +51,7 @@ Refreshed automatically. Backed up nightly. Monitored with a dead-man's switch.
  nflverse ────────────┤  weekly stats + yardage (gsis→sleeper crosswalk)
  nfldata games ───────┤  venue, roof, surface, temp, wind
  FantasyCalc ─────────┤  player market values (daily snapshots)
+ FantasyPros ─────────┤  expert consensus ranks (ECR · best/worst · spread)
  DynastyProcess ──────┤  ID crosswalk + draft-pick values
  FF Coach (own PWA) ──┤  behavioral signal profiles (z-scores, verdicts)
  Manual intel notes ──┘
@@ -84,11 +85,12 @@ Refreshed automatically. Backed up nightly. Monitored with a dead-man's switch.
 | `fact_transaction` | player-move (full league-chain history) | Sleeper |
 | `fact_matchup` · `fact_draft_pick` · `fact_traded_pick` | scores · draft picks · pick ledger | Sleeper |
 | `fact_buzz` | player-day trending adds/drops | Sleeper |
+| `fact_expert_rank` | player-day expert consensus (ECR · best · worst · sd) | FantasyPros |
 | `manager_signal` | manager-signal (quantitative + z-scored behavioral) | computed / FF Coach |
 | `intel_note` | timestamped scouting note | human |
 | `etl_log` | every pipeline step's outcome | pipeline |
 
-**Edge Views:** `v_league_power` · `v_market_vs_production` (hype gap) · `v_waiver_gold` · `v_trade_radar` · `v_manager_profile` · `v_manager_intel` · `v_lineup_efficiency` (points left on bench) · `v_draft_roi` · `v_player_venue`
+**Edge Views:** `v_league_power` · `v_market_vs_production` (hype gap) · `v_waiver_gold` · `v_trade_radar` · `v_manager_profile` · `v_manager_intel` · `v_lineup_efficiency` (points left on bench) · `v_draft_roi` · `v_player_venue` · `v_draft_board` (market value × expert consensus draft prep)
 
 ---
 
@@ -103,7 +105,7 @@ Refreshed automatically. Backed up nightly. Monitored with a dead-man's switch.
 
 ## Getting Started
 
-**Bring your own league.** This repo is the *method*, not the data: point it at any PostgreSQL database (`DATABASE_URL`) and any Sleeper account (`SLEEPER_USER_ID`), and the pipeline discovers *your* leagues and builds *your* warehouse from the same public APIs. My data never leaves my homelab. (`ingest_ffcoach.py` is specific to my setup — skip it, or treat it as a template for bridging your own behavioral app.)
+**Bring your own league.** This repo is the *method*, not the data: point it at any PostgreSQL database (`DATABASE_URL`) and any Sleeper account (`SLEEPER_USER_ID`), and the pipeline discovers *your* leagues and builds *your* warehouse from the same public APIs. My data never leaves my homelab. (`ingest_ffcoach.py` is specific to my setup — skip it, or treat it as a template for bridging your own behavioral app. `ingest_fantasypros.py` is optional: set `FANTASYPROS_API_KEY`, or drop exported rankings CSVs into `imports/`, to add the expert-consensus layer.)
 
 ```bash
 export DATABASE_URL=postgresql://USER:PASS@HOST:5432/DB
