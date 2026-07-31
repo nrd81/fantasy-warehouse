@@ -54,14 +54,27 @@ def main():
     cur = conn.cursor()
 
     if not VALUES_ONLY:
-        xw = {}
+        xw, idrows = {}, {}
         for row in csv.DictReader(io.StringIO(fetch(XWALK_URL).decode("utf-8", "replace"))):
             g, s = pick(row, "gsis_id"), pick(row, "sleeper_id")
+            if s:
+                idrows[s.strip()] = (s.strip(), g.strip() if g else None,
+                                     (pick(row, "fantasypros_id") or None),
+                                     (pick(row, "merge_name") or None))
             if g and s:
                 xw[g.strip()] = s.strip()
         if len(xw) < 3000:
             sys.exit(f"FATAL: crosswalk suspiciously small ({len(xw)} rows)")
         print(f"crosswalk: {len(xw)} gsis->sleeper mappings")
+        cur.execute("""create table if not exists fantasy.dim_id_map (
+            sleeper_id text primary key, gsis_id text, fantasypros_id text, merge_name text)""")
+        execute_values(cur, """
+            insert into fantasy.dim_id_map(sleeper_id, gsis_id, fantasypros_id, merge_name)
+            values %s
+            on conflict (sleeper_id) do update set gsis_id = excluded.gsis_id,
+              fantasypros_id = excluded.fantasypros_id, merge_name = excluded.merge_name
+        """, list(idrows.values()))
+        print(f"dim_id_map upserted: {len(idrows)}")
 
         season, blob = fetch_stats()
         rows, unmatched = {}, 0

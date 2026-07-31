@@ -90,7 +90,25 @@ Refreshed automatically. Backed up nightly. Monitored with a dead-man's switch.
 | `intel_note` | timestamped scouting note | human |
 | `etl_log` | every pipeline step's outcome | pipeline |
 
-**Edge Views:** `v_league_power` · `v_market_vs_production` (hype gap) · `v_waiver_gold` · `v_trade_radar` · `v_manager_profile` · `v_manager_intel` · `v_lineup_efficiency` (points left on bench) · `v_draft_roi` · `v_player_venue` · `v_draft_board` (market value × expert consensus draft prep)
+**Edge Views:** `v_league_power` · `v_market_vs_production` (hype gap) · `v_waiver_gold` · `v_trade_radar` · `v_manager_profile` · `v_manager_intel` · `v_lineup_efficiency` (points left on bench) · `v_draft_roi` · `v_player_venue` · `v_draft_board` (market value × expert consensus draft prep) · `v_manager_tilt` (post-loss decision quality)
+
+### The Decision Layer
+
+[`decision_views.sql`](decision_views.sql) computes *answers*, not just data — once, in SQL, consumed identically by every front end:
+
+- **`v_player_verdict`** — every player gets a league-true verdict (TARGET / AVOID / CLAIM / SELL HIGH / HOLD / FAIR) with a plain-English reason composed from production-vs-price gaps, expert-vs-market divergence, and expert disagreement
+- **`v_trade_package`** — best-fit 2-for-1 trade packages: my assets × every rival's top holdings, value-balanced
+- **`v_trade_triangle`** — three-team trade cycles where every leg balances within 12% *and* every team receives at a position it measurably needs (`v_position_need`)
+- **`v_player_comps`** — equal-value trade currency (±7%) for instant negotiation math
+- **`v_live_signals`** — a 14-signal behavioral engine (FAAB velocity, panic-drop rate, post-loss tilt, hot-hand chase quality, zero-start rate, schedule luck, and more) computed live from transaction/lineup/matchup history and percentile-ranked within each league — a scouting report on every manager that refreshes with the pipeline
+
+### The Film Room & Splits ([`film_splits.sql`](film_splits.sql))
+
+Four seasons of nflverse play-by-play (197k plays) bridged into Sleeper-id space via a persisted crosswalk: per-player EPA, CPOE, success rate, aDOT, red-zone/deep target counts, and **Script Δ** (efficiency trailing vs leading — measured script independence). Plus environmental splits (indoor/outdoor, grass/turf, warm/cold, calm/windy, home/road) with an outlier surfacer for players who are secretly a different player in the wind. Bio layer adds age, size, college, and draft capital from immutable data.
+
+### The Auction Engine ([`auction_engine.sql`](auction_engine.sql) + [`ingest_auction.py`](ingest_auction.py))
+
+For auction leagues, the market has a memory: real winning bids from past auctions become **spending identities** per manager (positional allocation, points-per-dollar ROI), a **room-price curve** (what *this specific room* pays for the RB7 or the QB3), **scoring-true dollar values** (market values position-adjusted by measured league-true points), and **`v_my_targets`** — a measurements-only draft watchlist with tiers (ANCHOR / VALUE / LOTTERY), hard max bids, and a receipts string explaining every inclusion. A Monte Carlo snake-draft simulator ([`draft_sim.py`](draft_sim.py)) covers snake formats using observed manager tendencies.
 
 ---
 
