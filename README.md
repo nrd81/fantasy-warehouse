@@ -67,9 +67,17 @@ Refreshed automatically. Backed up nightly. Monitored with a dead-man's switch.
    manager intel, lineup efficiency, draft ROI, player venue
           │
           ▼
-   Power BI — 9-page report with DAX-generated trade pitches,
-   scouting narratives, drill-through dossiers, field parameters
+   ├─ Power BI — 9-page analyst workbench: DAX trade pitches, hover
+   │  tooltip verdict cards, drill-through dossiers, field parameters
+   ├─ FF Coach — private PWA command center: sidebar navigation, omnisearch,
+   │  mission-control dashboard, live 14-signal behavioral grids, swipeable
+   │  team-themed player cards (identity ⇆ war room), 24-section intel feed
+   └─ War Room — auction console: $200 dollar-value board vs the room's
+      learned price curve, measurements-only watchlist with max bids, and a
+      live bidding view that polls Sleeper directly on draft day
 ```
+
+*One warehouse, three fronts: the BI report is the deep-analysis workbench, the PWA is the daily driver, and the War Room is draft day. All three render the same SQL-computed decision layer — verdicts are computed once, in the database, never per-screen. (The PWA/console code stays private: it embeds league-specific scouting intelligence.)*
 
 ---
 

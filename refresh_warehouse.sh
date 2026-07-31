@@ -11,6 +11,7 @@ echo "=== refresh started $(date) ===" >> "$LOG"
 step ingest_sleeper      python3 ingest_sleeper.py
 step ingest_external     python3 ingest_external.py
 step ingest_picks        python3 ingest_picks.py
+step ingest_fpros        python3 ingest_fantasypros.py
 step ingest_transactions python3 ingest_transactions.py
 step ingest_history      python3 ingest_history.py
 step ingest_games        python3 ingest_games.py
