@@ -1,3 +1,3 @@
 # Runtime dependencies for the ingest scripts (Python 3.10+).
 psycopg2-binary>=2.9.13   # PostgreSQL driver used by every ingest
-json5>=0.9             # ingest_ffcoach.py only: parses the FF Coach page's JS object literals
+json5>=0.17.3             # ingest_ffcoach.py only: parses the FF Coach page's JS object literals
