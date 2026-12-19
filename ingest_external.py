@@ -49,20 +49,52 @@ def pick(row, *names):
     return None
 
 
+def parse_crosswalk(text):
+    """DynastyProcess db_playerids.csv text -> (gsis->sleeper map, sleeper_id -> dim_id_map row)."""
+    xw, idrows = {}, {}
+    for row in csv.DictReader(io.StringIO(text)):
+        g, s = pick(row, "gsis_id"), pick(row, "sleeper_id")
+        if s:
+            idrows[s.strip()] = (s.strip(), g.strip() if g else None,
+                                 (pick(row, "fantasypros_id") or None),
+                                 (pick(row, "merge_name") or None))
+        if g and s:
+            xw[g.strip()] = s.strip()
+    return xw, idrows
+
+
+def parse_stats(text, xw, season):
+    """nflverse weekly-stats CSV text -> ({(sleeper_id, season, week): row}, unmatched count).
+
+    Regular-season rows only; rows whose gsis id is not in the crosswalk are counted, not loaded.
+    """
+    rows, unmatched = {}, 0
+    for r in csv.DictReader(io.StringIO(text)):
+        st = pick(r, "season_type")
+        if st is not None and st not in ("REG",):
+            continue
+        sid = xw.get((pick(r, "player_id") or "").strip())
+        if sid is None:
+            unmatched += 1
+            continue
+        wk = pick(r, "week")
+        if wk is None:
+            continue
+        key = (sid, season, int(wk))
+        rows[key] = key + (None, pick(r, "targets"),
+                           pick(r, "receiving_air_yards", "air_yards"),
+                           pick(r, "fantasy_points_ppr", "fantasy_points"),
+                           pick(r, "passing_yards"), pick(r, "rushing_yards"), pick(r, "receiving_yards"),
+                           pick(r, "recent_team", "team"), pick(r, "opponent_team"))
+    return rows, unmatched
+
+
 def main():
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
     cur = conn.cursor()
 
     if not VALUES_ONLY:
-        xw, idrows = {}, {}
-        for row in csv.DictReader(io.StringIO(fetch(XWALK_URL).decode("utf-8", "replace"))):
-            g, s = pick(row, "gsis_id"), pick(row, "sleeper_id")
-            if s:
-                idrows[s.strip()] = (s.strip(), g.strip() if g else None,
-                                     (pick(row, "fantasypros_id") or None),
-                                     (pick(row, "merge_name") or None))
-            if g and s:
-                xw[g.strip()] = s.strip()
+        xw, idrows = parse_crosswalk(fetch(XWALK_URL).decode("utf-8", "replace"))
         if len(xw) < 3000:
             sys.exit(f"FATAL: crosswalk suspiciously small ({len(xw)} rows)")
         print(f"crosswalk: {len(xw)} gsis->sleeper mappings")
@@ -77,28 +109,13 @@ def main():
         print(f"dim_id_map upserted: {len(idrows)}")
 
         season, blob = fetch_stats()
-        rows, unmatched = {}, 0
-        for r in csv.DictReader(io.StringIO(blob.decode("utf-8", "replace"))):
-            st = pick(r, "season_type")
-            if st is not None and st not in ("REG",):
-                continue
-            sid = xw.get((pick(r, "player_id") or "").strip())
-            if sid is None:
-                unmatched += 1
-                continue
-            wk = pick(r, "week")
-            if wk is None:
-                continue
-            key = (sid, season, int(wk))
-            rows[key] = key + (None, pick(r, "targets"),
-                               pick(r, "receiving_air_yards", "air_yards"),
-                               pick(r, "fantasy_points_ppr", "fantasy_points"),
-                               pick(r, "passing_yards"), pick(r, "rushing_yards"), pick(r, "receiving_yards"),
-                               pick(r, "recent_team", "team"), pick(r, "opponent_team"))
+        rows, unmatched = parse_stats(blob.decode("utf-8", "replace"), xw, season)
         if len(rows) < 1000:
             sys.exit(f"FATAL: only {len(rows)} stat rows parsed - refusing to load")
         execute_values(cur, """
-            insert into fantasy.fact_weekly_stats(player_id, season, week, snaps, targets, air_yards, fantasy_pts, pass_yds, rush_yds, rec_yds, team, opponent)
+            insert into fantasy.fact_weekly_stats(
+              player_id, season, week, snaps, targets, air_yards, fantasy_pts,
+              pass_yds, rush_yds, rec_yds, team, opponent)
             values %s
             on conflict (player_id, season, week) do update set
               targets = excluded.targets, air_yards = excluded.air_yards,

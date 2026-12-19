@@ -7,11 +7,11 @@ observed script. Excludes fantasy.draft_keepers if the table exists.
 Outputs /fast/apps/ff-coach/data/draft_sim.json + a terminal strategy summary.
 Env: SIMS (default 1000) · SLOT (1-based, overrides Sleeper draft_order) · DRAFT_ID
 """
-import json, math, os, random, datetime, urllib.parse, urllib.request
+import json, math, os, random, datetime, urllib.request
 import psycopg2, psycopg2.extras
 
-PW = open("/home/nick/docker-apps/secrets/postgres_central_password").read().strip()
-DSN = f"postgresql://dingwall:{urllib.parse.quote(PW, safe='')}@127.0.0.1:5432/dingwall_hub"
+from warehouse_db import dsn
+
 ME_ID = "1059846736459411456"
 API = "https://api.sleeper.app/v1"
 SIMS = int(os.environ.get("SIMS", 1000))
@@ -31,7 +31,7 @@ def get(path):
 
 
 def main():
-    conn = psycopg2.connect(DSN)
+    conn = psycopg2.connect(dsn())
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
     cur.execute("select league_id from fantasy.dim_league where season = 2026 and name not like 'Dynasty%' limit 1")
@@ -66,7 +66,6 @@ def main():
 
     cur.execute("select user_id, display_name from fantasy.dim_manager where league_id = %s", (lid,))
     mgrs = {r["user_id"]: r["display_name"] for r in cur.fetchall()}
-    me_name = mgrs.get(ME_ID, "DrChino")
 
     my_slot = int(os.environ.get("SLOT", 0)) or (int(order[ME_ID]) if order.get(ME_ID) else 0)
     slot_map = {int(s): mgrs.get(u, u) for u, s in order.items()} if order else {}
@@ -108,7 +107,7 @@ def main():
     my_best = {pk: {} for pk in ref_picks}
     rb_gone_r2 = 0
 
-    for s in range(SIMS):
+    for _ in range(SIMS):
         if slot_map:
             smap = dict(slot_map)
         else:
@@ -151,9 +150,9 @@ def main():
                    "my_best": best_out,
                    "avg_rb_gone_by_r2": round(rb_gone_r2 / SIMS, 1)}, f, default=str)
 
-    print(f"\n=== {SIMS} simulated drafts · slot {'#' + str(my_slot) if my_slot else 'UNKNOWN (order not posted; using neutral picks)'} ===")
+    print(f"\n=== {SIMS} simulated drafts · slot {'#' + str(my_slot) if my_slot else 'UNKNOWN (order not posted; using neutral picks)'} ===")  # noqa: E501
     print(f"avg RBs gone by end of round 2: {rb_gone_r2 / SIMS:.1f}")
-    for i, rp in enumerate(ref_picks[:6]):
+    for rp in ref_picks[:6]:
         rnd, _ = snake(rp)
         top5 = sorted(my_best[rp].items(), key=lambda kv: -kv[1])[:5]
         names = ", ".join(f"{k.split('|')[0]} {round(100 * v / SIMS)}%" for k, v in top5)
