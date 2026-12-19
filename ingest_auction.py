@@ -2,12 +2,12 @@
 Walks the league chain, loads every auction-type draft's picks with amounts.
 Idempotent; re-run on draft day 2026 to capture the live/entered results.
 """
-import json, urllib.parse, urllib.request
+import json, urllib.request
 import psycopg2
 from psycopg2.extras import execute_values
 
-PW = open("/home/nick/docker-apps/secrets/postgres_central_password").read().strip()
-DSN = f"postgresql://dingwall:{urllib.parse.quote(PW, safe='')}@127.0.0.1:5432/dingwall_hub"
+from warehouse_db import dsn
+
 API = "https://api.sleeper.app/v1"
 ME = "1059846736459411456"
 
@@ -22,7 +22,7 @@ def get(p):
 
 
 def main():
-    conn = psycopg2.connect(DSN)
+    conn = psycopg2.connect(dsn())
     cur = conn.cursor()
     cur.execute(DDL)
 

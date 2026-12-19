@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check .
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m compileall -q .
+      - run: pytest
+
+  sql:
+    # Applies the DDL to an empty PostgreSQL 16 and checks the key objects exist.
+    #
+    # Applied, in order:   schema.sql, phase3_views.sql
+    # NOT applied (and why):
+    #   compute_signals.sql  needs fantasy.v_swap_detail, which is not in this repo
+    #   decision_views.sql   needs v_swap_detail / v_draft_board and fact_lineup.pts, not in schema.sql
+    #   film_splits.sql      needs the separate `nfl` schema (nflverse play-by-play load)
+    #   auction_engine.sql   needs fact_auction, v_draft_board and the film_splits views
+    # These four are snapshots of views that run on a database with objects this repo does not
+    # ship. They are checked for SQL syntax only (see the "parse" step) until the missing
+    # objects are added to schema.sql.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: warehouse
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: warehouse
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply schema.sql
+        # pg_dump 16.10+ writes \restrict / \unrestrict meta-commands that older psql clients reject; strip them.
+        run: grep -Ev '^\\(un)?restrict ' schema.sql | psql -v ON_ERROR_STOP=1 -f -
+      - name: Apply phase3_views.sql
+        run: psql -v ON_ERROR_STOP=1 -f phase3_views.sql
+      - name: Apply phase3_views.sql a second time (views must be re-runnable)
+        run: psql -v ON_ERROR_STOP=1 -f phase3_views.sql
+      - name: Assert key tables and views exist
+        run: |
+          expected_tables="dim_player dim_league dim_manager dim_game dim_stadium etl_log fact_roster fact_lineup fact_weekly_stats fact_trade_value fact_pick_value fact_transaction fact_matchup fact_draft_pick fact_traded_pick manager_signal"
+          expected_views="v_league_power v_market_vs_production v_waiver_gold v_trade_radar v_manager_profile v_manager_intel v_lineup_efficiency v_draft_roi v_player_venue v_manager_roster"
+          for t in $expected_tables; do
+            n=$(psql -Atc "select count(*) from information_schema.tables where table_schema='fantasy' and table_type='BASE TABLE' and table_name='$t'")
+            [ "$n" = "1" ] || { echo "missing table fantasy.$t"; exit 1; }
+          done
+          for v in $expected_views; do
+            n=$(psql -Atc "select count(*) from information_schema.views where table_schema='fantasy' and table_name='$v'")
+            [ "$n" = "1" ] || { echo "missing view fantasy.$v"; exit 1; }
+          done
+          echo "all expected tables and views present"
+      - name: Views are queryable on an empty database
+        run: |
+          for v in v_league_power v_market_vs_production v_waiver_gold v_trade_radar v_manager_profile; do
+            psql -v ON_ERROR_STOP=1 -Atc "select count(*) from fantasy.$v" > /dev/null
+          done
+      - name: Parse the remaining SQL files (syntax only)
+        run: |
+          pip install pglast
+          python - <<'PY'
+          import pglast
+          for f in ("compute_signals.sql", "decision_views.sql", "film_splits.sql", "auction_engine.sql"):
+              pglast.parse_sql(open(f, encoding="utf-8").read())
+              print("parsed", f)
+          PY
+
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck *.sh

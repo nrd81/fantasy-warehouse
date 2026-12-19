@@ -3,7 +3,6 @@ import os, json, urllib.request
 import psycopg2
 from psycopg2.extras import execute_values
 
-USER_ID = os.environ["SLEEPER_USER_ID"]  # set in env - see README
 SEASON  = int(os.environ.get("SLEEPER_SEASON", "2026"))
 API     = "https://api.sleeper.app/v1"
 
@@ -14,6 +13,7 @@ def get(path):
 
 
 def main():
+    USER_ID = os.environ["SLEEPER_USER_ID"]  # set in env - see README
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
     cur = conn.cursor()
 

@@ -1,0 +1,13 @@
+# Keep line endings stable across Windows and Linux checkouts.
+# Shell scripts MUST be LF or they fail on the Linux host with "\r: command not found".
+*.py   text eol=lf
+*.sql  text eol=lf
+*.sh   text eol=lf
+*.md   text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.txt  text eol=lf
+
+# Screenshots are binary: never diff, merge, or convert them.
+*.png binary

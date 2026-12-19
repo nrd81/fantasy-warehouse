@@ -4,21 +4,18 @@ Run:  DRAFT_ID=<id> python3 draft_live.py         (polls every 10s until draft c
 Find your draft ids: curl https://api.sleeper.app/v1/user/<your_user_id>/drafts/nfl/2026
 Writes /fast/apps/ff-coach/data/draft_live.json for draft.html.
 """
-import json, os, sys, time, urllib.parse, urllib.request
+import json, os, sys, time, urllib.request
 import psycopg2
 import psycopg2.extras
 
+from warehouse_db import dsn
+
 DRAFT_ID = os.environ.get("DRAFT_ID")
-if DRAFT_ID is None:
-    sys.exit("set DRAFT_ID (from sleeper draft URL or the drafts API)")
 MY_USER = os.environ.get("SLEEPER_USER_ID", "1059846736459411456")
 POLL = int(os.environ.get("POLL", "10"))
 ONESHOT = os.environ.get("ONESHOT") == "1"
 OUT = "/fast/apps/ff-coach/data/draft_live.json"
 UA = {"User-Agent": "fantasy-warehouse-draft/1.0 (personal)"}
-
-PW = open("/home/nick/docker-apps/secrets/postgres_central_password").read().strip()
-DSN = f"postgresql://dingwall:{urllib.parse.quote(PW, safe='')}@127.0.0.1:5432/dingwall_hub"
 
 
 def api(path):
@@ -27,7 +24,7 @@ def api(path):
 
 
 def load_warehouse():
-    conn = psycopg2.connect(DSN)
+    conn = psycopg2.connect(dsn())
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     cur.execute("""
         select b.player_id, b.full_name, b.position, b.team,
@@ -62,13 +59,14 @@ def snake_slot(pick_no, teams):
 
 
 def main():
+    if DRAFT_ID is None:
+        sys.exit("set DRAFT_ID (from sleeper draft URL or the drafts API)")
     board, tend, names = load_warehouse()
     print(f"board {len(board)} players, tendencies for {len(tend)} manager-rounds")
     draft = api(f"/draft/{DRAFT_ID}")
     teams = int(draft.get("settings", {}).get("teams") or 12)
     order = draft.get("draft_order") or {}
     slot_of = {v: k for k, v in order.items()}
-    my_slot = order.get(MY_USER)
 
     while True:
         picks = api(f"/draft/{DRAFT_ID}/picks") or []
@@ -93,7 +91,7 @@ def main():
             upcoming.append({"pick": pick_no + off, "manager": nm,
                              "me": uid == MY_USER, "tendency": hint})
         threat_pos = [u["tendency"].split(" ")[0] for u in upcoming
-                      if u["me"] == False and u["tendency"] != "no read"]
+                      if not u["me"] and u["tendency"] != "no read"]
         best = []
         for b in avail[:18]:
             need = my_pos.get(b["position"], 0) < 2

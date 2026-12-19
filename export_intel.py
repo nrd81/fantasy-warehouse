@@ -2,12 +2,12 @@
 v2: every league-scoped section emits BOTH leagues with league-true values
 (dynasty format for the Dynasty league, redraft for Grown Man keeper league).
 """
-import datetime, json, urllib.parse
+import datetime, json
 import psycopg2
 import psycopg2.extras
 
-PW = open("/home/nick/docker-apps/secrets/postgres_central_password").read().strip()
-DSN = f"postgresql://dingwall:{urllib.parse.quote(PW, safe='')}@127.0.0.1:5432/dingwall_hub"
+from warehouse_db import dsn
+
 OUT = "/fast/apps/ff-coach/data/intel.json"
 
 LEAGUE_TRUE = """((format = 'dynasty' and league like 'Dynasty%%')
@@ -190,7 +190,7 @@ QUERIES = {
 
 
 def main():
-    conn = psycopg2.connect(DSN)
+    conn = psycopg2.connect(dsn())
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     out = {"generated_at": datetime.datetime.now().isoformat(timespec="minutes")}
     for key, q in QUERIES.items():
