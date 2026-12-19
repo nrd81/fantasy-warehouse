@@ -4,8 +4,8 @@ Your data, live in `postgres-central` (`dingwall_hub` → schema `fantasy`). Eve
 
 ## Two ways to run queries
 
-**pgAdmin (visual, recommended for learning)** — `http://192.168.51.83:5050`
-Login: `nick@thedingwalls.com` + the password in `~/docker-apps/secrets/pgadmin_password` (on the VM).
+**pgAdmin (visual, recommended for learning)** — `http://<db-host>:5050`
+Login: `you@example.com` + the password in `~/docker-apps/secrets/pgadmin_password` (on the VM).
 First time: right-click **Servers → Register → Server**, then:
 - Name: `postgres-central`
 - Connection tab → Host: `postgres-central`, Port: `5432`, DB: `dingwall_hub`, User: `dingwall`, Password: contents of `~/docker-apps/secrets/postgres_central_password`
