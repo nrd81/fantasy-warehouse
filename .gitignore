@@ -17,6 +17,10 @@ data/
 *.csv.gz
 *.parquet
 
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+
 # OS / editor
 .DS_Store
 Thumbs.db
