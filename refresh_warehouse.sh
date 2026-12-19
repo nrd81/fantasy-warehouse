@@ -1,7 +1,12 @@
+#!/usr/bin/env bash
+# No `set -e` on purpose: step() below records each failure and carries on.
+set -u -o pipefail
 LOG=/home/nick/fantasy-warehouse/refresh.log
-cd /home/nick/fantasy-warehouse
-export SLEEPER_SEASON=$(date +%Y)
-export DATABASE_URL="postgresql://dingwall:$(python3 -c "import urllib.parse;print(urllib.parse.quote(open('/home/nick/docker-apps/secrets/postgres_central_password').read().strip(),safe=''))")@127.0.0.1:5432/dingwall_hub"
+cd /home/nick/fantasy-warehouse || exit 1
+SLEEPER_SEASON=$(date +%Y)
+export SLEEPER_SEASON
+DATABASE_URL="postgresql://dingwall:$(python3 -c "import urllib.parse;print(urllib.parse.quote(open('/home/nick/docker-apps/secrets/postgres_central_password').read().strip(),safe=''))")@127.0.0.1:5432/dingwall_hub"
+export DATABASE_URL
 PSQL="docker exec -i postgres-central psql -U dingwall -d dingwall_hub"
 logdb(){ $PSQL -c "insert into fantasy.etl_log(step,status,detail) values ('$1','$2','$3');" > /dev/null 2>&1; }
 STATUS=OK

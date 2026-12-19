@@ -1,3 +1,5 @@
+#!/usr/bin/env bash
+set -u -o pipefail
 B=/data/backups/postgres-central
 mkdir -p "$B"
 F="$B/dingwall_hub_$(date +%F).dump"
